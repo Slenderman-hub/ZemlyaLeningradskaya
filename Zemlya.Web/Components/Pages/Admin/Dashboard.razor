@@ -1,0 +1,55 @@
+﻿@page "/admin"
+@attribute [Authorize(Roles = "Admin")]
+@inject IServiceScopeFactory ScopeFactory
+
+<PageTitle>Администрирование</PageTitle>
+
+<h1>Администрирование</h1>
+
+<div class="row g-4">
+    <div class="col-12 col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5">Объекты</h2>
+                <ul class="list-unstyled mb-3">
+                    <li>Черновики: <strong>@_draft</strong></li>
+                    <li>На проверке: <strong>@_review</strong></li>
+                    <li>Опубликовано: <strong>@_published</strong></li>
+                </ul>
+                <a href="/admin/objects" class="btn btn-primary">К объектам</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5">Заявки</h2>
+                <ul class="list-unstyled mb-3">
+                    <li>Новые: <strong>@_newCount</strong></li>
+                    <li>Приняты: <strong>@_accepted</strong></li>
+                    <li>Отклонены: <strong>@_rejected</strong></li>
+                </ul>
+                <a href="/admin/proposals" class="btn btn-primary">К заявкам</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private int _draft, _review, _published;
+    private int _newCount, _accepted, _rejected;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await DbScope.RunAsync(ScopeFactory, async db =>
+        {
+            _draft = await db.HeritageObjects.CountAsync(o => o.Status == ObjectStatus.Draft);
+            _review = await db.HeritageObjects.CountAsync(o => o.Status == ObjectStatus.Review);
+            _published = await db.HeritageObjects.CountAsync(o => o.Status == ObjectStatus.Published);
+
+            _newCount = await db.Proposals.CountAsync(p => p.Status == ProposalStatus.New);
+            _accepted = await db.Proposals.CountAsync(p => p.Status == ProposalStatus.Accepted);
+            _rejected = await db.Proposals.CountAsync(p => p.Status == ProposalStatus.Rejected);
+        });
+    }
+}

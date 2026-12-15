@@ -1,0 +1,104 @@
+﻿@page "/o/{Number:int}"
+@inject IServiceScopeFactory ScopeFactory
+
+<PageTitle>@(_object?.Title ?? "Объект")</PageTitle>
+
+@if (_object is null)
+{
+    <div class="alert alert-warning">Объект не найден</div>
+}
+else
+{
+    <h1>@_object.Title</h1>
+    <p class="text-muted small">
+        Блок: @_blockName · Район: @_districtName · Карточка №@_object.Number
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(_object.ShortText))
+    {
+        <div class="alert alert-info">@_object.ShortText</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_object.FullText))
+    {
+        <p style="white-space: pre-line">@_object.FullText</p>
+    }
+
+    @if (_object.Latitude.HasValue && _object.Longitude.HasValue)
+    {
+        <p>Широта: @_object.Latitude, Долгота: @_object.Longitude</p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_object.MainImagePath))
+    {
+        <img src="@_object.MainImagePath" class="img-fluid" alt="@_object.Title" />
+    }
+
+    <div class="d-flex justify-content-between mt-4">
+        <a href="/o/@_prevNumber" class="btn btn-outline-secondary">← Предыдущий</a>
+        <a href="/o/@_nextNumber" class="btn btn-outline-secondary">Следующий →</a>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Number { get; set; }
+
+    private HeritageObject? _object;
+    private string _blockName = string.Empty;
+    private string _districtName = string.Empty;
+    private int _prevNumber;
+    private int _nextNumber;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var result = await DbScope.RunAsync(ScopeFactory, async db =>
+        {
+            var obj = await db.HeritageObjects.FirstOrDefaultAsync(o => o.Number == Number);
+            if (obj is null || obj.Status != ObjectStatus.Published)
+            {
+                return (
+                    Object: (HeritageObject?)null,
+                    BlockName: string.Empty,
+                    DistrictName: string.Empty,
+                    Numbers: new List<int>()
+                );
+            }
+
+            var blockName = await db.Blocks
+                .Where(b => b.Id == obj.BlockId)
+                .Select(b => b.Name)
+                .FirstOrDefaultAsync() ?? string.Empty;
+
+            var districtName = await db.Districts
+                .Where(d => d.Id == obj.DistrictId)
+                .Select(d => d.Name)
+                .FirstOrDefaultAsync() ?? string.Empty;
+
+            var numbers = await db.HeritageObjects
+                .Where(o => o.Status == ObjectStatus.Published)
+                .OrderBy(o => o.Number)
+                .Select(o => o.Number)
+                .ToListAsync();
+
+            return (
+                Object: (HeritageObject?)obj,
+                BlockName: blockName,
+                DistrictName: districtName,
+                Numbers: numbers
+            );
+        });
+
+        _object = result.Object;
+        _blockName = result.BlockName;
+        _districtName = result.DistrictName;
+
+        if (_object is not null && result.Numbers.Count > 0)
+        {
+            var count = result.Numbers.Count;
+            var idx = result.Numbers.IndexOf(_object.Number);
+            _prevNumber = result.Numbers[(idx - 1 + count) % count];
+            _nextNumber = result.Numbers[(idx + 1) % count];
+        }
+    }
+}

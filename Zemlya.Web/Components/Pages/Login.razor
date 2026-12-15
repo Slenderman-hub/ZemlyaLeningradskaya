@@ -1,0 +1,66 @@
+﻿@page "/login"
+@using System.ComponentModel.DataAnnotations
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+<PageTitle>Вход</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-6 col-lg-5">
+        <h1 class="h3 mb-3">Вход</h1>
+
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="alert alert-danger">@_error</div>
+        }
+
+        <EditForm Model="@_model" OnValidSubmit="HandleLogin">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label class="form-label" for="login-email">Email</label>
+                <InputText id="login-email" class="form-control" @bind-Value="_model.Email" />
+                <ValidationMessage For="() => _model.Email" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="login-password">Пароль</label>
+                <InputText id="login-password" type="password" class="form-control"
+                           @bind-Value="_model.Password" />
+                <ValidationMessage For="() => _model.Password" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">Войти</button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private LoginModel _model = new();
+    private string? _error;
+
+    private async Task HandleLogin()
+    {
+        _error = null;
+        var ok = await JS.InvokeAsync<bool>("loginUser", _model.Email, _model.Password);
+
+        if (ok)
+        {
+            Navigation.NavigateTo("/admin", forceLoad: true);
+        }
+        else
+        {
+            _error = "Неверный email или пароль";
+        }
+    }
+
+    public class LoginModel
+    {
+        [Required(ErrorMessage = "Укажите email")]
+        [EmailAddress(ErrorMessage = "Некорректный email")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Укажите пароль")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

@@ -1,0 +1,38 @@
+﻿@page "/"
+@inject IServiceScopeFactory ScopeFactory
+
+<PageTitle>Земля Ленинградская</PageTitle>
+
+<div class="mb-4">
+    <h1>Земля Ленинградская</h1>
+    <p>Проект посвящён историческому, архитектурному и природному наследию Санкт-Петербурга и Ленинградской области.</p>
+    <p>Здесь собраны карточки объектов с описаниями, координатами и изображениями.</p>
+</div>
+
+@if (_blocks.Count > 0)
+{
+    <h2 class="h4">Разделы</h2>
+    <div class="row row-cols-1 row-cols-md-3 g-3">
+        @foreach (var block in _blocks)
+        {
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">@block.Name</h5>
+                        <a href="/objects?block=@block.Slug" class="btn btn-primary">Смотреть объекты</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<Block> _blocks = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _blocks = await DbScope.RunAsync(ScopeFactory, db =>
+            db.Blocks.OrderBy(b => b.Id).ToListAsync());
+    }
+}

@@ -1,0 +1,73 @@
+﻿@page "/objects"
+@inject IServiceScopeFactory ScopeFactory
+
+<PageTitle>Объекты</PageTitle>
+
+<h1>Объекты</h1>
+
+@if (_objects.Count == 0)
+{
+    <div class="alert alert-secondary">Объекты не найдены.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+        @foreach (var item in _objects)
+        {
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <a href="/o/@item.Object.Number">@item.Object.Title</a>
+                        </h5>
+                        <p class="card-text mb-1"><small class="text-muted">@item.BlockName</small></p>
+                        <p class="card-text mb-1"><small class="text-muted">@item.DistrictName</small></p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "block")]
+    public string? BlockSlug { get; set; }
+
+    private List<(HeritageObject Object, string BlockName, string DistrictName)> _objects = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _objects = await DbScope.RunAsync(ScopeFactory, async db =>
+        {
+            var blocks = await db.Blocks.ToDictionaryAsync(b => b.Id, b => b.Name);
+            var districts = await db.Districts.ToDictionaryAsync(d => d.Id, d => d.Name);
+
+            var query = db.HeritageObjects
+                .Where(o => o.Status == ObjectStatus.Published)
+                .OrderBy(o => o.Number)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(BlockSlug))
+            {
+                var blockId = await db.Blocks
+                    .Where(b => b.Slug == BlockSlug)
+                    .Select(b => (int?)b.Id)
+                    .FirstOrDefaultAsync();
+
+                if (blockId is null)
+                    return new List<(HeritageObject Object, string BlockName, string DistrictName)>();
+
+                query = query.Where(o => o.BlockId == blockId.Value);
+            }
+
+            var list = await query.ToListAsync();
+            return list
+                .Select(o => (
+                    Object: o,
+                    BlockName: blocks.GetValueOrDefault(o.BlockId, string.Empty),
+                    DistrictName: districts.GetValueOrDefault(o.DistrictId, string.Empty)
+                ))
+                .ToList();
+        });
+    }
+}

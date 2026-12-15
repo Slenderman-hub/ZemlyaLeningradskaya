@@ -1,0 +1,77 @@
+﻿@page "/admin/proposals"
+@attribute [Authorize(Roles = "Admin")]
+@inject IServiceScopeFactory ScopeFactory
+
+<PageTitle>Заявки — администрирование</PageTitle>
+
+<h1>Заявки</h1>
+
+@if (_proposals.Count == 0)
+{
+    <div class="alert alert-secondary">Заявок нет</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Название</th>
+                    <th>Статус</th>
+                    <th>Создана</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in _proposals)
+                {
+                    <tr>
+                        <td>@p.Title</td>
+                        <td>@StatusText.Russian(p.Status)</td>
+                        <td>@p.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="text-end text-nowrap">
+                            @if (p.Status != ProposalStatus.Accepted)
+                            {
+                                <button class="btn btn-sm btn-success me-1" @onclick="() => Accept(p.Id)">Принять</button>
+                            }
+                            @if (p.Status != ProposalStatus.Rejected)
+                            {
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => Reject(p.Id)">Отклонить</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<Proposal> _proposals = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _proposals = await DbScope.RunAsync(ScopeFactory, db =>
+            db.Proposals.OrderByDescending(p => p.CreatedAt).ToListAsync());
+    }
+
+    private Task Accept(int id) => UpdateStatusAsync(id, ProposalStatus.Accepted);
+    private Task Reject(int id) => UpdateStatusAsync(id, ProposalStatus.Rejected);
+
+    private async Task UpdateStatusAsync(int id, ProposalStatus status)
+    {
+        await DbScope.RunAsync(ScopeFactory, async db =>
+        {
+            var p = await db.Proposals.FirstOrDefaultAsync(x => x.Id == id);
+            if (p is null) return;
+            p.Status = status;
+            await db.SaveChangesAsync();
+        });
+        await LoadAsync();
+    }
+}

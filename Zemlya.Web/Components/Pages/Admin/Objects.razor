@@ -1,0 +1,64 @@
+﻿@page "/admin/objects"
+@attribute [Authorize(Roles = "Admin")]
+@inject IServiceScopeFactory ScopeFactory
+
+<PageTitle>Объекты — администрирование</PageTitle>
+
+<h1>Объекты</h1>
+
+@if (_rows.Count == 0)
+{
+    <div class="alert alert-secondary">Объектов нет. Создание — через <code>--seed</code>.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Название</th>
+                    <th>Блок</th>
+                    <th>Статус</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in _rows)
+                {
+                    <tr>
+                        <td>@row.Number</td>
+                        <td>@row.Title</td>
+                        <td>@row.BlockName</td>
+                        <td>@StatusText.Russian(row.Status)</td>
+                        <td class="text-end">
+                            <a href="/admin/objects/@row.Id" class="btn btn-sm btn-outline-primary">Редактировать</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<(int Id, int Number, string Title, string BlockName, ObjectStatus Status)> _rows = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rows = await DbScope.RunAsync(ScopeFactory, async db =>
+        {
+            var blocks = await db.Blocks.ToDictionaryAsync(b => b.Id, b => b.Name);
+            var list = await db.HeritageObjects.OrderBy(o => o.Number).ToListAsync();
+            return list
+                .Select(o => (
+                    Id: o.Id,
+                    Number: o.Number,
+                    Title: o.Title,
+                    BlockName: blocks.GetValueOrDefault(o.BlockId, string.Empty),
+                    Status: o.Status
+                ))
+                .ToList();
+        });
+    }
+}
